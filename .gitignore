@@ -44,6 +44,14 @@ ScaffoldingReadMe.txt
 *~
 CodeCoverage/
 
+# read-it local database and generated frontend assets
+apps/api/src/ReadIt.Api/data/
+apps/api/src/ReadIt.Api/wwwroot/
+*.db
+*.db-shm
+*.db-wal
+/*.epub
+
 # MSBuild Binary and Structured Log
 *.binlog
 

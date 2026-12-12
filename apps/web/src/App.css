@@ -1,0 +1,170 @@
+#root {
+  min-height: 100svh;
+}
+
+.app-shell {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-header {
+  width: min(100% - 3rem, 72rem);
+  min-height: 5.5rem;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.wordmark-mark {
+  width: 1.8rem;
+  height: 1.8rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.privacy-label,
+.eyebrow {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.welcome {
+  width: min(100% - 3rem, 42rem);
+  margin: auto;
+  padding-block: 6rem;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 1.4rem;
+  color: var(--accent);
+}
+
+h1,
+h2 {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 500;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(3.5rem, 10vw, 6.5rem);
+  letter-spacing: -0.065em;
+  line-height: 0.98;
+}
+
+h1 span {
+  display: block;
+}
+
+.intro {
+  max-width: 32rem;
+  margin: 1.6rem auto 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.library-placeholder {
+  margin-top: 3.5rem;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--paper-raised);
+}
+
+.book-glyph {
+  width: 2.6rem;
+  height: 2.2rem;
+  margin: 0 auto 1.2rem;
+  display: flex;
+  gap: 0.15rem;
+  align-items: stretch;
+}
+
+.book-glyph span {
+  flex: 1;
+  border: 1px solid var(--accent-soft);
+  border-radius: 0.2rem 0.35rem 0.35rem 0.2rem;
+  background: var(--paper);
+}
+
+.book-glyph span:first-child {
+  border-radius: 0.35rem 0.2rem 0.2rem 0.35rem;
+}
+
+.library-placeholder h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+}
+
+.library-placeholder p {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+}
+
+.offline-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.status-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (max-width: 36rem) {
+  .site-header {
+    width: calc(100% - 2rem);
+    min-height: 4.5rem;
+  }
+
+  .privacy-label {
+    font-size: 0.65rem;
+  }
+
+  .welcome {
+    width: calc(100% - 2rem);
+    padding-block: 4.5rem;
+  }
+
+  .intro {
+    font-size: 1rem;
+  }
+
+  .library-placeholder {
+    margin-top: 2.5rem;
+    padding: 1.75rem 1rem;
+  }
+}

@@ -24,9 +24,20 @@ The card layout is inspired by short-form, multi-slide reading, but read-it is a
 - **Web app:** React + TypeScript, installable as a Progressive Web App (PWA).
 - **Local book storage:** IndexedDB for EPUB files, parsed content, and local reading state. Use `localStorage` only for small preferences. Request persistent browser storage where supported, while explaining that it is not a backup.
 - **EPUB support:** Use a focused EPUB parsing library. Process imports in the browser and safely handle untrusted archive contents.
-- **Backend:** ASP.NET Core on the current .NET LTS, providing account, progress, and preference-sync APIs. Do not add book-upload endpoints.
+- **Book metadata:** Use embedded EPUB metadata first. Offer explicit, optional online lookup from Open Library, Google Books, Hardcover, and—if eligible under its current program—Amazon. Send only reader-approved title/author/ISBN queries, never book files or extracted text; review provider terms and attribution/caching rules before implementation.
+- **Backend and database:** ASP.NET Core on the current .NET LTS, providing account, progress, and preference-sync APIs. Support SQLite by default for a single-host self-hosted install and PostgreSQL as an optional server-configured provider, including the existing TrueNAS instance over a secured private connection. Do not add book-upload endpoints.
 - **Authentication:** Google sign-in using OpenID Connect. Keep session credentials out of browser local storage.
 - **Integrations:** Design progress sync so CWA (Calibre-Web Automated Next Gen) and Hardcover can be added as opt-in providers. Hardcover's documented progress model is summarized below; verify CWA's supported API and authentication before implementing its connector.
+
+## Database design and secrets
+
+The shared data model, privacy boundaries, indexes, and encryption approach are documented in [docs/database-design.md](./docs/database-design.md), with credential-free reference DDL for [PostgreSQL](./docs/database/schema.sql) and [SQLite](./docs/database/schema.sqlite.sql).
+
+The backend stores account identities, minimal per-user book metadata, reading locations/progress, reader preferences, and optional provider connections. EPUB files, extracted text, and generated reading cards stay in browser storage. Google sign-in does not require storing user passwords. Provider credentials are encrypted by the backend and are never indexed as plaintext.
+
+Choose the database provider in server-side deployment configuration before startup; do not collect database credentials in the reader UI or store them in browser storage. SQLite needs a persistent local file and no database service. PostgreSQL connection details come from server-side secrets. Changing providers later requires an explicit backup and data migration, not a live toggle.
+
+Use .NET User Secrets only for local development; it stores secrets in a local file outside the repository but does not encrypt that file. Production secrets and the ASP.NET Core Data Protection key ring must be stored separately from source code and the application database, using protected deployment storage. Do not put credentials or encryption keys in `appsettings.json`, SQL scripts, or commits.
 
 ## Hardcover progress sync
 
@@ -51,44 +62,112 @@ Items are unchecked until implemented and verified. Keep this roadmap current as
 - [x] Separate reading position, percentage, and explicit completion.
 - [x] Defer CWA connector details until its API and sync behavior are verified.
 - [x] Review Hardcover's documented OAuth and progress model; record mapping and limitations below.
+- [x] Design a provider-portable data model and add credential-free SQLite/PostgreSQL SQL reference schemas.
+- [x] Choose SQLite as the no-setup default and PostgreSQL as an optional server-configured provider; keep DB credentials out of the reader UI.
 
-### 1. Product and technical foundation
+### Implementation slices
 
-- [ ] Define the import, library, reader, settings, and sign-in user flows.
-- [ ] Choose the EPUB parser and verify support for reading order, chapters, and reliable reading locations.
-- [ ] Define a provider-neutral progress format, including book identity, locator, percentage, completion, and update time.
-- [ ] Set up the React + TypeScript PWA and ASP.NET Core API projects with focused tests and local development instructions.
+Build in this order, starting with design and then delivering vertical implementation slices. Each implementation slice should leave the app in a working, testable state before the next begins. Every code-producing slice must include focused unit tests; API routes and frontend API clients must also be exercised with HTTP request tests using deterministic test servers/fakes (never live third-party services). Run relevant SQLite/PostgreSQL tests when persistence changes. Reading must remain useful offline and signed out throughout.
 
-### 2. Local EPUB reading
+#### Slice 1: User flows and UI design
 
-- [ ] Import and validate DRM-free EPUBs in the browser without sending book content to a server.
-- [ ] Store the original EPUB and extracted book content in IndexedDB; handle storage limits and removal clearly.
-- [ ] Build a private library with book details, import status, and reading progress.
-- [ ] Implement adjustable typography and text density, plus chapter-aware cards grouped into sets of up to ten.
-- [ ] Save and restore reading position offline; support marking a book complete and undoing completion.
-- [ ] Make the reader installable and usable offline as a PWA.
+Approved specification: [docs/ui-design.md](./docs/ui-design.md). Reviewed and approved December 11, 2026.
 
-### 3. Accounts and first-party progress sync
+- [x] Map the key flows: first launch, EPUB import, private library, reading, settings, sign-in, and optional sync.
+- [x] Sketch the library, book details/edit metadata, import/validation/metadata lookup, reader, settings, sign-in, sync-status, and error/empty states.
+- [x] Define a lightweight, mobile-first visual system for typography, spacing, card layout, navigation, and interactive states.
+- [x] Include a reading-card footer with the book title/author and global range for the current set (for example, `1984 · George Orwell` and `1/10`, then `11/20`).
+- [x] Disclose and opt in before external metadata providers receive book identifiers; keep lookup failure non-blocking.
+- [x] Include accessibility requirements for contrast, keyboard/touch use, focus, and text resizing.
 
-- [ ] Add Google sign-in and private reader accounts.
-- [ ] Add API persistence for account preferences and progress only; do not persist EPUB files or extracted book text.
-- [ ] Sync progress and preferences across devices, with documented behavior for concurrent updates and duplicate imports.
-- [ ] Keep local reading functional when signed out or offline, and report sync errors instead of silently dropping them.
+**Done:** The main screens and transitions are documented at mobile and desktop sizes, including offline/signed-out and failure states, and the reader approved the design.
 
-### 4. Optional external progress providers
+#### Slice 2: Bootable app and database providers
 
-- [ ] Verify CWA's supported API/authentication and progress-sync capabilities; document any self-hosting or network requirements.
-- [ ] Implement CWA progress sync as an explicit opt-in connector, without transferring EPUB files.
-- [ ] Recheck Hardcover API status, scopes, and terms before implementation; docs currently describe a beta API.
-- [ ] Implement Hardcover progress sync as a separate explicit opt-in connector.
-- [ ] Show sync status and errors, and define how conflicting or unsupported progress values are handled.
+- [x] Follow the [Slice 2 architecture design](./docs/architecture.md): one ASP.NET Core API host serves the production PWA and API from the same origin.
+- [x] Scaffold the React + TypeScript + Vite shell using only essential UI dependencies; add a static-shell manifest/service worker.
+- [x] Select the database once at server startup: SQLite by default, PostgreSQL by explicit deployment configuration; fail clearly on invalid/missing config.
+- [x] Add provider-specific EF Core contexts/migration sets and integration tests against actual SQLite and PostgreSQL engines.
+- [x] Add separate liveness/readiness checks and an explicit migration command; do not race schema migrations across API replicas.
+- [x] Add unit tests for the shell/database configuration and HTTP integration tests for health routes and provider migrations.
+- [x] Add local Vite proxy, production static-asset hosting, developer instructions, and secret-safe config without collecting DB credentials in the PWA.
+- [x] Ignore local database/data files and local secret/config artifacts in Git; include only credential-free examples.
 
-### 5. Release readiness
+**Done — December 11, 2026:** The production PWA and API run same-origin; SQLite works by default and PostgreSQL works when selected server-side; both providers' migrations, provider integration tests, unit tests, and API HTTP tests pass. No database secret is in source control or browser storage.
 
-- [ ] Test EPUB parsing, card boundaries, progress restoration, offline behavior, and sync conflicts.
-- [ ] Check accessibility, keyboard and touch navigation, and responsive layouts.
-- [ ] Add user-facing privacy, storage, data deletion, and backup guidance.
-- [ ] Document deployment, account configuration, and supported browser limitations.
+#### Slice 3: Safe local import and private library
+
+- [ ] Choose an EPUB parser and verify reading-order, chapter, and locator support.
+- [ ] Import DRM-free EPUBs in the browser; validate archive paths and resource sizes.
+- [ ] Store the EPUB and extracted content only in IndexedDB, with clear storage and removal behavior.
+- [ ] Show an on-device library with embedded metadata and clear import errors.
+- [ ] Use the reader-provided *Frankenstein* EPUB as a local import test fixture when available; do not commit the book file.
+
+**Done when:** An imported book remains available after reload and offline; removing it clears local book data; network inspection confirms the EPUB and extracted text are never sent to the API.
+
+#### Slice 4: Optional online book metadata lookup
+
+- [ ] During import, automatically query selected Open Library, Google Books, and Hardcover providers only after explicit opt-in; send only title/author/ISBN identifiers.
+- [ ] Keep provider requests behind isolated adapters and server-side configuration; disclose each provider and the identifiers sent before the first query.
+- [ ] Show candidate source and edition details, let the reader confirm/apply a result, and retain embedded metadata when lookup is disabled, skipped, or unmatched.
+- [ ] Add an Edit metadata section to every book's details screen; persist selected/manual metadata locally and allow an explicit refresh lookup.
+- [ ] Verify and honor each provider's API access, rate limits, attribution, caching, and content-display terms.
+- [ ] Treat Amazon as conditional: investigate current Creators API eligibility and terms before offering it; do not depend on deprecated PA-API 5.
+
+**Done when:** With opt-in enabled, import searches only the selected providers using minimal identifiers and lets the reader confirm results; with opt-in disabled or offline, import continues using embedded metadata. Every book's details screen can edit its metadata, provider results are never silently applied, and lookup failures leave the local book usable.
+
+#### Slice 5: Offline card reader and local progress
+
+- [ ] Normalize chapters and paragraphs, then create configurable cards grouped into sets of at most ten.
+- [ ] Add reader controls for text density, font, size, margins, line height, and paragraph preservation.
+- [ ] Save and restore a structural locator and percentage separately from explicit completion.
+- [ ] Support chapter navigation and explicit mark-complete/undo actions.
+- [ ] Make the core reading flow installable and usable offline.
+
+**Done when:** Readers can import, read, leave, and resume a book offline; card-boundary and progress tests pass; reaching 100% alone does not mark completion.
+
+#### Slice 6: Google sign-in and private accounts
+
+- [ ] Add Google OpenID Connect sign-in, sign-out, and private account identity mapping.
+- [ ] Use secure server-managed sessions; never store authentication credentials in browser local storage.
+- [ ] Keep library import and reading available without signing in.
+
+**Done when:** A reader can use the local app signed out, then sign in without uploading EPUB data or losing local state.
+
+#### Slice 7: First-party progress and preference sync
+
+- [ ] Sync only minimal book metadata/fingerprint, locator, percentage, explicit completion, and reader preferences.
+- [ ] Keep local progress authoritative and define duplicate-import and concurrent-update behavior.
+- [ ] Queue or retry offline changes safely and surface sync failures.
+- [ ] Verify sync behavior with both SQLite and PostgreSQL.
+
+**Done when:** The same reader can import the EPUB on a second device and resume from synced progress; no EPUB, extracted text, or generated card content is stored by the API.
+
+#### Slice 8: Optional Hardcover progress connector
+
+- [ ] Recheck Hardcover API, OAuth scopes, beta status, and terms before implementation.
+- [ ] Link books/editions with reader confirmation where matching is uncertain.
+- [ ] Add explicit opt-in OAuth sync through the backend, mapping progress to the linked edition's pages or audio duration.
+- [ ] Keep Hardcover completion aligned with read-it's explicit completion rule and handle refresh-token rotation safely.
+
+**Done when:** A reader can connect/disconnect Hardcover, review the linked edition, control sync, and see provider errors without exposing tokens to the browser.
+
+#### Slice 9: CWA feasibility, then optional connector
+
+- [ ] Verify CWA's supported API/authentication and progress model; document network/self-hosting requirements.
+- [ ] Implement a separate opt-in connector only for documented, supported progress operations.
+- [ ] Keep book files and extracted text out of CWA sync.
+
+**Done when:** CWA behavior has been verified against a supported test setup and readers can see/resolve sync errors.
+
+#### Slice 10: Self-host and release readiness
+
+- [ ] Document SQLite single-host deployment and PostgreSQL configuration for a secured private network.
+- [ ] Document backup/restore, encrypted Data Protection keys, account deletion, and storage limitations.
+- [ ] Verify accessibility, keyboard/touch navigation, responsive layouts, and PWA offline behavior.
+- [ ] Run the complete web/API test suites against both database providers.
+
+**Done when:** A new self-hoster can deploy using SQLite without a separate DB service, or configure PostgreSQL server-side without entering DB credentials in the reader UI.
 
 ## Project context for coding agents
 
